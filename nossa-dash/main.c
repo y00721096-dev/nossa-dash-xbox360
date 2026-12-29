@@ -2430,6 +2430,27 @@ static void tell_updated(void)
 	toast("Nossa Dash " VERSION " instalada");
 }
 
+// Lê os quatro controles: o que está na mão pode não ser o do jogador 1.
+static uint16_t read_pads(void)
+{
+	uint16_t now = 0;
+	for (uint32_t user = 0; user < 4; user++) {
+		INPUT_STATE state = { 0 };
+		if (XamInputGetState(user, 0, &state) != ERROR_SUCCESS)
+			continue;
+		now |= state.gamepad.buttons;
+		if (state.gamepad.thumb_lx < -16000)
+			now |= INPUT_GAMEPAD_DPAD_LEFT;
+		if (state.gamepad.thumb_lx > 16000)
+			now |= INPUT_GAMEPAD_DPAD_RIGHT;
+		if (state.gamepad.thumb_ly > 16000)
+			now |= INPUT_GAMEPAD_DPAD_UP;
+		if (state.gamepad.thumb_ly < -16000)
+			now |= INPUT_GAMEPAD_DPAD_DOWN;
+	}
+	return now;
+}
+
 int main(void)
 {
 	xsdk_log_write("dash: v" VERSION);
@@ -2478,18 +2499,7 @@ int main(void)
 	uint16_t before = 0xFFFF;
 	uint32_t frames = 0;
 	for (;;) {
-		INPUT_STATE state = { 0 };
-		if (XamInputGetState(0, 0, &state) != ERROR_SUCCESS)
-			state = (INPUT_STATE){ 0 };
-		uint16_t now = state.gamepad.buttons;
-		if (state.gamepad.thumb_lx < -16000)
-			now |= INPUT_GAMEPAD_DPAD_LEFT;
-		if (state.gamepad.thumb_lx > 16000)
-			now |= INPUT_GAMEPAD_DPAD_RIGHT;
-		if (state.gamepad.thumb_ly > 16000)
-			now |= INPUT_GAMEPAD_DPAD_UP;
-		if (state.gamepad.thumb_ly < -16000)
-			now |= INPUT_GAMEPAD_DPAD_DOWN;
+		const uint16_t now = read_pads();
 		const uint16_t pressed = repeat(now, (uint16_t)(now & ~before)) | ftp_key_wanted();
 		before = now;
 
